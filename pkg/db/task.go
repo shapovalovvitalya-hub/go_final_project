@@ -2,10 +2,19 @@ package db
 
 import (
 	"database/sql"
-	"fmt"
+	"errors"
 	"strings"
 	"time"
 )
+
+// storeDateLayout is the layout used to store dates in the database ("20060102").
+const storeDateLayout = "20060102"
+
+// searchDateLayout is the layout accepted for date search queries ("02.01.2006").
+const searchDateLayout = "02.01.2006"
+
+// ErrTaskNotFound is returned when a task with the given id does not exist.
+var ErrTaskNotFound = errors.New("задача не найдена")
 
 type Task struct {
 	ID      string `json:"id"`
@@ -37,8 +46,8 @@ func Tasks(search string, limit int) ([]*Task, error) {
 		// Check if the search string is a valid date in the format "02.01.2006"
 		dateSearch := ""
 
-		if t, err := time.Parse("02.01.2006", search); err == nil {
-			dateSearch = t.Format("20060102")
+		if t, err := time.Parse(searchDateLayout, search); err == nil {
+			dateSearch = t.Format(storeDateLayout)
 		}
 
 		if dateSearch != "" {
@@ -97,7 +106,29 @@ func Tasks(search string, limit int) ([]*Task, error) {
 		tasks = append(tasks, task)
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	return tasks, nil
+}
+
+// AddTask adds a new task to the database and returns the ID of the newly created task.
+func AddTask(task *Task) (int64, error) {
+	res, err := DB.Exec(`
+		INSERT INTO scheduler(date, title, comment, repeat)
+		VALUES (?, ?, ?, ?)
+	`,
+		task.Date,
+		task.Title,
+		task.Comment,
+		task.Repeat,
+	)
+	if err != nil {
+		return 0, err
+	}
+
+	return res.LastInsertId()
 }
 
 // GetTask retrieves a task by its ID from the database.
@@ -118,6 +149,9 @@ func GetTask(id string) (*Task, error) {
 	)
 
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrTaskNotFound
+		}
 		return nil, err
 	}
 
@@ -150,7 +184,7 @@ func UpdateTask(task *Task) error {
 	}
 
 	if count == 0 {
-		return fmt.Errorf("задача не найдена")
+		return ErrTaskNotFound
 	}
 
 	return nil
@@ -175,7 +209,7 @@ func DeleteTask(id string) error {
 	}
 
 	if count == 0 {
-		return fmt.Errorf("задача не найдена")
+		return ErrTaskNotFound
 	}
 
 	return nil
@@ -201,7 +235,7 @@ func UpdateDate(next, id string) error {
 	}
 
 	if count == 0 {
-		return fmt.Errorf("задача не найдена")
+		return ErrTaskNotFound
 	}
 
 	return nil

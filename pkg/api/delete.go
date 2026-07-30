@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 
 	"go_final_project/pkg/db"
@@ -11,19 +12,22 @@ func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	id := r.FormValue("id")
 	if id == "" {
-		writeJSON(w, map[string]string{
+		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "не указан идентификатор",
 		})
 		return
 	}
 
-	err := db.DeleteTask(id)
-	if err != nil {
-		writeJSON(w, map[string]string{
+	if err := db.DeleteTask(id); err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, db.ErrTaskNotFound) {
+			status = http.StatusNotFound
+		}
+		writeJSON(w, status, map[string]string{
 			"error": err.Error(),
 		})
 		return
 	}
 
-	writeJSON(w, map[string]string{})
+	writeJSON(w, http.StatusOK, map[string]string{})
 }

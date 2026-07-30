@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
-	"os"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -12,17 +11,15 @@ import (
 func auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
-		pass := os.Getenv("TODO_PASSWORD")
-
-		// If no password is set, skip authentication
-		if pass == "" {
+		// If no password is configured, skip authentication
+		if appPassword == "" {
 			next(w, r)
 			return
 		}
 
 		cookie, err := r.Cookie("token")
 		if err != nil {
-			http.Error(w, "требуется аутентификация", http.StatusUnauthorized)
+			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
 
@@ -31,20 +28,20 @@ func auth(next http.HandlerFunc) http.HandlerFunc {
 		})
 
 		if err != nil || !token.Valid {
-			http.Error(w, "требуется аутентификация", http.StatusUnauthorized)
+			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
 
 		claims, ok := token.Claims.(jwt.MapClaims)
 		if !ok {
-			http.Error(w, "требуется аутентификация", http.StatusUnauthorized)
+			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
 
-		hash := sha256.Sum256([]byte(pass))
+		hash := sha256.Sum256([]byte(appPassword))
 
 		if claims["hash"] != hex.EncodeToString(hash[:]) {
-			http.Error(w, "требуется аутентификация", http.StatusUnauthorized)
+			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
 

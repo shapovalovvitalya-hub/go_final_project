@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -50,6 +51,11 @@ func parseInts(s string) (map[int]bool, error) {
 // nextDateHandler handles the /nextdate endpoint, which calculates the next date based on the provided parameters.
 func nextDateHandler(w http.ResponseWriter, r *http.Request) {
 
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
 	nowStr := r.FormValue("now")
 	date := r.FormValue("date")
 	repeat := r.FormValue("repeat")
@@ -74,7 +80,9 @@ func nextDateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Write([]byte(next))
+	if _, err := w.Write([]byte(next)); err != nil {
+		log.Printf("nextDateHandler: write response: %v", err)
+	}
 }
 
 // NextDate calculates the next date based on the provided start date and repeat pattern.

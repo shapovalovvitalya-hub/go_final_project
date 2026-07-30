@@ -39,9 +39,18 @@ func Init(dbFile string) error {
 	if install {
 		_, err = DB.Exec(schema)
 		if err != nil {
+			DB.Close()
 			return err
 		}
 	}
 
 	return nil
+}
+
+// Close closes the database connection. Safe to call even if Init was never called.
+func Close() error {
+	if DB == nil {
+		return nil
+	}
+	return DB.Close()
 }

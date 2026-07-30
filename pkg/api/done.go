@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -8,54 +9,69 @@ import (
 )
 
 // doneTaskHandler handles the /done endpoint, which marks a task as done based on the provided ID.
-func doneTaskHandler(w http.ResponseWriter, r *http.Request) {
+	func doneTaskHandler(w http.ResponseWriter, r *http.Request) {
 
-	id := r.FormValue("id")
-	if id == "" {
-		writeJSON(w, map[string]string{
-			"error": "Не указан идентификатор",
-		})
-		return
-	}
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 
-	task, err := db.GetTask(id)
-	if err != nil {
-		writeJSON(w, map[string]string{
-			"error": err.Error(),
-		})
-		return
-	}
+		id := r.FormValue("id")
+		if id == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "не указан идентификатор",
+			})
+			return
+		}
 
-	// Non-periodic task
-	if task.Repeat == "" {
-		err = db.DeleteTask(id)
+		task, err := db.GetTask(id)
 		if err != nil {
-			writeJSON(w, map[string]string{
+			status := http.StatusInternalServerError
+			if errors.Is(err, db.ErrTaskNotFound) {
+				status = http.StatusNotFound
+			}
+			writeJSON(w, status, map[string]string{
 				"error": err.Error(),
 			})
 			return
 		}
 
-		writeJSON(w, map[string]string{})
-		return
-	}
+		// Non-periodic task
+		if task.Repeat == "" {
+			if err := db.DeleteTask(id); err != nil {
+				status := http.StatusInternalServerError
+				if errors.Is(err, db.ErrTaskNotFound) {
+					status = http.StatusNotFound
+				}
+				writeJSON(w, status, map[string]string{
+					"error": err.Error(),
+				})
+				return
+			}
 
-	// Periodic task
-	next, err := NextDate(time.Now(), task.Date, task.Repeat)
-	if err != nil {
-		writeJSON(w, map[string]string{
-			"error": err.Error(),
-		})
-		return
-	}
+			writeJSON(w, http.StatusOK, map[string]string{})
+			return
+		}
 
-	err = db.UpdateDate(next, id)
-	if err != nil {
-		writeJSON(w, map[string]string{
-			"error": err.Error(),
-		})
-		return
-	}
+		// Periodic task
+		next, err := NextDate(time.Now(), task.Date, task.Repeat)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": err.Error(),
+			})
+			return
+		}
 
-	writeJSON(w, map[string]string{})
-}
+		if err := db.UpdateDate(next, id); err != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(err, db.ErrTaskNotFound) {
+				status = http.StatusNotFound
+			}
+			writeJSON(w, status, map[string]string{
+				"error": err.Error(),
+			})
+			return
+		}
+
+		writeJSON(w, http.StatusOK, map[string]string{})
+	}

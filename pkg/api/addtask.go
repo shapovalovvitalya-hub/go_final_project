@@ -40,20 +40,20 @@ func checkDate(task *db.Task) error {
 	return nil
 }
 
-// addTaskHandler handles the /addtask endpoint, which adds a new task to the database.
+// addTaskHandler handles the /task endpoint and adds a new task.
 func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task db.Task
 
 	err := json.NewDecoder(r.Body).Decode(&task)
 	if err != nil {
-		writeJSON(w, map[string]string{
+		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": err.Error(),
 		})
 		return
 	}
 
 	if task.Title == "" {
-		writeJSON(w, map[string]string{
+		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "не указан заголовок задачи",
 		})
 		return
@@ -61,7 +61,7 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	err = checkDate(&task)
 	if err != nil {
-		writeJSON(w, map[string]string{
+		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": err.Error(),
 		})
 		return
@@ -69,13 +69,13 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	id, err := db.AddTask(&task)
 	if err != nil {
-		writeJSON(w, map[string]string{
+		writeJSON(w, http.StatusInternalServerError, map[string]string{
 			"error": err.Error(),
 		})
 		return
 	}
 
-	writeJSON(w, map[string]string{
+	writeJSON(w, http.StatusOK, map[string]string{
 		"id": strconv.FormatInt(id, 10),
 	})
 }

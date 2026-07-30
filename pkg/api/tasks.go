@@ -6,6 +6,9 @@ import (
 	"go_final_project/pkg/db"
 )
 
+// defaultTasksLimit is the maximum number of tasks returned by /api/tasks in one response.
+const defaultTasksLimit = 50
+
 type TasksResp struct {
 	Tasks []*db.Task `json:"tasks"`
 }
@@ -15,16 +18,16 @@ func tasksHandler(w http.ResponseWriter, r *http.Request) {
 
 	search := r.FormValue("search")
 
-	tasks, err := db.Tasks(search, 50)
+	tasks, err := db.Tasks(search, defaultTasksLimit)
 
 	if err != nil {
-		writeJSON(w, map[string]string{
+		writeJSON(w, http.StatusInternalServerError, map[string]string{
 			"error": err.Error(),
 		})
 		return
 	}
 
-	writeJSON(w, TasksResp{
+	writeJSON(w, http.StatusOK, TasksResp{
 		Tasks: tasks,
 	})
 }
